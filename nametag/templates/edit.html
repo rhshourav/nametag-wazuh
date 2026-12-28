@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit name' if editing else 'Add a name' }}{% endblock %}
+{% macro err(key) %}{% if errors.get(key) %}<p class="field-error" id="{{ key }}-err">{{ errors[key] }}</p>{% endif %}{% endmacro %}
+{% macro inv(key) %}{% if errors.get(key) %} aria-invalid="true" aria-describedby="{{ key }}-err"{% endif %}{% endmacro %}
+{% block content %}
+<div class="formpage">
+  <h1>{{ 'Edit name' if editing else 'Add a name' }}</h1>
+  <p class="lede">Fill in the person and MAC address, the PC and IP address, or both. Use both when one device is known by both: NameTag remembers they belong together.</p>
+  {% if errors.get('_') %}<div class="alert alert-bad" role="alert">{{ errors['_'] }}</div>{% endif %}
+  {% if errors and not errors.get('_') %}<div class="alert alert-bad" role="alert">Nothing was saved. Please fix the highlighted fields.</div>{% endif %}
+  {% if warnings %}<div class="alert alert-warn" role="alert"><p><strong>Please check before saving</strong></p><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="{{ url_for('edit_name' if editing else 'add_name') }}" class="stack" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% if editing %}<input type="hidden" name="old_mac" value="{{ form.old_mac }}"><input type="hidden" name="old_ip" value="{{ form.old_ip }}">
+    <input type="hidden" name="vm" value="{{ form.vm }}"><input type="hidden" name="vi" value="{{ form.vi }}">{% endif %}
+    {% if ack %}<input type="hidden" name="ack" value="{{ ack }}">{% endif %}
+    <fieldset><legend>Person and MAC address</legend>
+      <div class="grid2">
+        <div class="field"><label for="person">Person</label><input id="person" name="person" type="text" value="{{ form.person }}" maxlength="80" autocomplete="off"{{ inv('person') }}>{{ err('person') }}</div>
+        <div class="field"><label for="mac">MAC address</label><input id="mac" name="mac" type="text" class="data" value="{{ form.mac }}" maxlength="40" placeholder="92-B3-8F-A6-9E-D8" autocomplete="off" spellcheck="false" data-mac{{ inv('mac') }}>{{ err('mac') }}
+          {% if not errors.get('mac') %}<p class="hint">Dashes, colons or dots all work. It is saved as capitals with dashes.</p>{% endif %}</div>
+      </div></fieldset>
+    <fieldset><legend>PC and IP address</legend>
+      <div class="grid2">
+        <div class="field"><label for="pc">PC number or name</label><input id="pc" name="pc" type="text" value="{{ form.pc }}" maxlength="80" placeholder="USL-PC003" autocomplete="off"{{ inv('pc') }}>{{ err('pc') }}</div>
+        <div class="field"><label for="ip">IP address</label><input id="ip" name="ip" type="text" class="data" value="{{ form.ip }}" maxlength="40" placeholder="192.168.18.3" autocomplete="off" spellcheck="false"{{ inv('ip') }}>{{ err('ip') }}</div>
+      </div></fieldset>
+    <fieldset><legend>Details (optional)</legend>
+      <div class="grid2">
+        <div class="field"><label for="kind">Type</label><select id="kind" name="kind"{{ inv('kind') }}><option value="">Not set</option>{% for k in kinds %}<option value="{{ k }}"{% if k == form.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select>{{ err('kind') }}</div>
+        <div class="field"><label for="department">Department</label><input id="department" name="department" type="text" value="{{ form.department }}" maxlength="64" autocomplete="off"{{ inv('department') }}>{{ err('department') }}</div>
+      </div>
+      <div class="field"><label for="notes">Notes</label><textarea id="notes" name="notes" rows="3" maxlength="500"{{ inv('notes') }}>{{ form.notes }}</textarea>{{ err('notes') }}</div>
+    </fieldset>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">{{ 'Save anyway' if warnings else ('Save changes' if editing else 'Add name') }}</button>
+      <a class="btn" href="{{ url_for('names') }}">Cancel</a>
+      {% if editing %}<a class="btn btn-danger-ghost" href="{{ url_for('delete_name', m=form.old_mac or None, i=form.old_ip or None) }}">Delete this row</a>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

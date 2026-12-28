@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>{{ title }}</h1>
+  <div class="alert alert-warn" role="alert">{% for f in facts %}<p>{{ f }}</p>{% endfor %}</div>
+  <p>{{ note }}</p>
+  <form method="post" action="{{ action }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button class="btn btn-danger" type="submit">{{ button }}</button>
+    <a class="btn" href="{{ cancel }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

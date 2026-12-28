@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}centered{% endblock %}
+{% block topbar %}{% endblock %}
+{% block content %}
+<div class="tag-card">
+  <span class="strap" aria-hidden="true"></span><span class="hole" aria-hidden="true"></span>
+  <h1>NameTag</h1>
+  <p class="sub">Client Name Manager</p>
+  {% if expired and not error %}<div class="alert alert-info" role="status">You were signed out after a period of inactivity. Please sign in again.</div>{% endif %}
+  {% if error %}<div class="alert alert-bad" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('login') }}" autocomplete="on">
+    <input type="hidden" name="_csrf" value="{{ token }}">
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <div class="field"><label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus maxlength="64"></div>
+    <div class="field"><label for="password">Password</label>
+      <div class="with-btn"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+      <button class="btn" type="button" data-toggle-password="password" aria-pressed="false">Show</button></div></div>
+    <button class="btn btn-primary block" type="submit">Sign in</button>
+  </form>
+  <p class="fine">Only approved administrator computers can open this page.</p>
+</div>
+{% endblock %}

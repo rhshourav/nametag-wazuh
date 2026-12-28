@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Settings</h1><p class="lede">Administrators only.</p></div></div>
+
+<section class="panel flat-panel" aria-labelledby="access-h">
+  <h2 id="access-h">Which computers can open NameTag</h2>
+  <p>Only the addresses below can reach NameTag. Every other computer is refused before the sign-in page appears.</p>
+  <p class="chips"><span class="chip">Your computer: <span class="data">{{ my_ip }}</span></span>{% if mine_ok %}<span class="chip chip-ok">allowed</span>{% else %}<span class="chip chip-bad">not in the list</span>{% endif %}</p>
+  {% if from_installer %}<div class="alert alert-info" role="status">This list was set when NameTag was installed. Saving stores it here, and you can change it any time.</div>{% endif %}
+  {% if errors %}<div class="alert alert-bad" role="alert"><p>Nothing was saved.</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="{{ url_for('settings') }}" class="stack">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="field"><label for="allowlist">Allowed addresses, one per line</label>
+      <textarea id="allowlist" name="allowlist" rows="8" spellcheck="false" class="data" aria-describedby="allow-hint">{{ text }}</textarea>
+      <p id="allow-hint" class="hint">Use single computers such as <span class="data">192.168.18.50</span>, or a small range such as <span class="data">192.168.18.0/24</span>. Ranges larger than /24 are refused. Anything after # is a comment and is not saved.</p></div>
+    <div class="actions"><button class="btn btn-primary" type="submit">Save list</button></div>
+  </form>
+</section>
+
+<section class="panel flat-panel" aria-labelledby="wifi-h">
+  <h2 id="wifi-h">Always blocked</h2>
+  <p>Wi-Fi devices can never open NameTag, whatever the list above says. This is set in the server configuration and cannot be changed from this page.</p>
+  <p class="chips">{% for w in wifi %}<span class="chip chip-bad data">{{ w }}</span>{% endfor %}</p>
+</section>
+{% endblock %}

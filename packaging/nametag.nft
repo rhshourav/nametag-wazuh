@@ -1,0 +1,19 @@
+# NameTag · Created by rhshourav
+# A separate table: it can only ADD drops. Your existing rules are not touched.
+# Outer ring only: wired subnets may reach the port. Which PCs may sign in is the
+# admin allowlist inside the app (Settings page).
+add table inet nametag
+delete table inet nametag
+table inet nametag {
+  set wired_v4 {
+    type ipv4_addr
+    flags interval
+    elements = { @WIRED@ }
+  }
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iif "lo" tcp dport @PORT@ return
+    tcp dport @PORT@ ip saddr @wired_v4 return
+    tcp dport @PORT@ drop
+  }
+}

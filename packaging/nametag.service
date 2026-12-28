@@ -1,0 +1,57 @@
+# NameTag · Created by rhshourav
+[Unit]
+Description=NameTag (Client Name Manager)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=@DATA_DIR@
+
+[Service]
+Type=simple
+User=nametag
+Group=nametag
+WorkingDirectory=/opt/nametag
+Environment=NAMETAG_CONFIG=/etc/nametag/nametag.conf PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Without these two, glibc keeps a separate 19 MB Argon2 buffer per thread and the worker grows to ~113 MB
+# (measured). With them it peaks near 36 MB.
+Environment=MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144
+ExecStart=/usr/bin/gunicorn --config /opt/nametag/gunicorn.conf.py "nametag:create_app()"
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=nametag
+StateDirectoryMode=0700
+# The data folder is writable inside the sandbox; ordinary file permissions (and the sticky bit) decide what the
+# nametag user may actually change there. The leading '-' ignores a missing folder.
+ReadWritePaths=-@DATA_DIR@
+
+# Memory budget: the app should sit around 70-90 MB.
+MemoryHigh=120M
+MemoryMax=150M
+TasksMax=64
+LimitNOFILE=1024
+
+# Sandbox. The service can read the name files but write only to its own state folder.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}NameTag{% endblock %} · NameTag</title>
+<script src="{{ url_for('static', filename='theme.js', v=version) }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=version) }}">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg', v=version) }}">
+<script src="{{ url_for('static', filename='app.js', v=version) }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+{% block topbar %}
+{% if user %}
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="{{ url_for('names') }}">
+      <svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path class="tag" d="M9 3h14l4 5v20a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 5 28V8z"/><circle class="hole" cx="16" cy="8.5" r="2"/><path class="line" d="M10 16h12M10 20h12M10 24h7"/></svg>
+      <span>NameTag</span><small>Client Name Manager</small>
+    </a>
+    <nav class="nav" aria-label="Main">
+      {% for endpoint, label in nav %}<a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <div class="tools">
+      <button class="btn btn-ghost icon-btn" type="button" data-theme-toggle aria-label="Switch between light and dark mode">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <details class="account">
+        <summary class="btn btn-ghost"><span class="who">{{ user['username'] }}</span><span class="chip">{{ user['role'] }}</span></summary>
+        <div class="menu">
+          <a href="{{ url_for('change_password') }}">Change password</a>
+          <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button type="submit">Sign out</button></form>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+{% endif %}
+{% endblock %}
+<main id="main" class="wrap">
+{% for level, message in flashes %}<div class="alert alert-{{ level }}" role="status">{{ message }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">NameTag · Created by rhshourav</footer>
+</body>
+</html>

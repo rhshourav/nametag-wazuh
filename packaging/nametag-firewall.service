@@ -1,0 +1,15 @@
+# NameTag · Created by rhshourav
+[Unit]
+Description=NameTag extra firewall table (drops non-wired sources to the NameTag port)
+Wants=network-pre.target
+Before=network-pre.target nametag.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nametag/nametag.nft
+ExecStop=/usr/sbin/nft delete table inet nametag
+
+[Install]
+WantedBy=multi-user.target

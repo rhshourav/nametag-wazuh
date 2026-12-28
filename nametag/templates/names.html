@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Names{% endblock %}
+{% macro th(label, key) -%}
+{% set on = sort == key %}
+<th scope="col" aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if on else 'none' }}"><a href="{{ url_for('names', q=q or None, sort=key, dir=('desc' if on and direction == 'asc' else 'asc'), per_page=per_page if per_page != 50 else None) }}">{{ label }}<span class="sort" aria-hidden="true">{{ ('▲' if direction == 'asc' else '▼') if on else '' }}</span></a></th>
+{%- endmacro %}
+{% macro dash() %}<span class="none" aria-label="none">–</span>{% endmacro %}
+{% block content %}
+<div class="head">
+  <div><h1>Names</h1><p class="lede">Who or which PC each MAC and IP address belongs to. These are the names that appear in Wazuh alerts.</p></div>
+  {% if is_admin and writable %}<a class="btn btn-primary" href="{{ url_for('add_name') }}">Add a name</a>{% endif %}
+</div>
+{% if is_admin and not writable and not file_errors %}<div class="alert alert-info" role="status">Editing is switched off. {{ why_not }}</div>{% endif %}
+
+{% if cert_warning is not none %}<div class="alert alert-warn" role="alert">The security certificate for this page expires in {{ cert_warning }} day{{ '' if cert_warning == 1 else 's' }}. Ask the administrator to renew it before then.</div>{% endif %}
+{% for d in file_errors %}<div class="alert alert-bad" role="alert"><strong>{{ d.label }}:</strong> {{ d.error }}</div>{% endfor %}
+
+<dl class="ribbon">
+  <div><dt>Named devices</dt><dd class="fig">{{ stats.named }}</dd></div>
+  <div><dt>PCs by IP</dt><dd class="fig">{{ stats.pcs }}</dd></div>
+  <div><dt>Linked pairs</dt><dd class="fig">{{ stats.links }}</dd></div>
+  <div><dt>Rows needing attention</dt><dd class="fig{% if problems %} warn{% endif %}">{{ problems|length }}</dd></div>
+  <div><dt>Names last changed</dt><dd class="fig small">{{ stats.updated|when if stats.updated else 'unknown' }}</dd></div>
+</dl>
+
+<form class="toolbar" method="get" action="{{ url_for('names') }}" role="search">
+  <div class="grow"><label class="sr" for="q">Search by name, PC, MAC or IP</label>
+  <input id="q" type="search" name="q" value="{{ q }}" placeholder="Search by name, PC, MAC or IP" autocomplete="off"></div>
+  <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ direction }}">
+  <div><label class="sr" for="per_page">Rows per page</label>
+  <select id="per_page" name="per_page" data-autosubmit>{% for n in per_pages %}<option value="{{ n }}"{% if n == per_page %} selected{% endif %}>{{ n }} per page</option>{% endfor %}</select></div>
+  <button class="btn btn-primary" type="submit">Search</button>
+  {% if q %}<a class="btn" href="{{ url_for('names') }}">Clear</a>{% endif %}
+</form>
+<p class="count" aria-live="polite">{% if q %}{{ total }} match{{ '' if total == 1 else 'es' }} for “{{ q }}”{% else %}{{ total }} entr{{ 'y' if total == 1 else 'ies' }}{% endif %}</p>
+
+{% if rows %}
+<div class="tablewrap"><table class="ledger">
+  <thead><tr>{{ th('Person', 'person') }}{{ th('PC', 'pc') }}{{ th('MAC address', 'mac') }}{{ th('IP address', 'ip') }}<th scope="col">Details</th><th scope="col">Link</th>{% if is_admin and writable %}<th scope="col"><span class="sr">Actions</span></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{% if r.link %}is-linked{% elif r.random %}is-random{% endif %}">
+      <td data-label="Person"{% if not r.person %} class="is-empty"{% endif %}>{{ r.person or dash() }}</td>
+      <td data-label="PC"{% if not r.pc %} class="is-empty"{% endif %}>{{ r.pc or dash() }}</td>
+      <td data-label="MAC address" class="data{% if not r.mac %} is-empty{% endif %}">{% if r.mac %}<span class="val"><span class="mac">{{ r.mac }}</span>{% if r.random %} <span class="chip chip-warn">Random</span>{% endif %}</span>{% else %}{{ dash() }}{% endif %}</td>
+      <td data-label="IP address" class="data{% if not r.ip %} is-empty{% endif %}">{{ r.ip or dash() }}</td>
+      <td data-label="Details"{% if not (r.kind or r.department or r.notes) %} class="is-empty"{% endif %}>{% if r.kind or r.department %}{{ [r.kind, r.department]|select|join(' · ') }}{% endif %}{% if r.notes %}<span class="muted note-line">{{ r.notes }}</span>{% endif %}{% if not (r.kind or r.department or r.notes) %}{{ dash() }}{% endif %}</td>
+      <td data-label="Link"{% if not r.link %} class="is-empty"{% endif %}>{% if r.link %}<span class="chip chip-ok">{{ r.link }}</span>{% else %}{{ dash() }}{% endif %}</td>
+      {% if is_admin and writable %}<td class="row-actions"><a class="btn btn-small" href="{{ url_for('edit_name', m=r.mac, i=r.ip) }}">Edit<span class="sr"> {{ r.person or r.pc }}</span></a></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="btn" href="{{ url_for('names', q=q or None, sort=sort, dir=direction, per_page=per_page, page=page - 1) }}">Previous</a>{% else %}<span class="btn is-off" aria-disabled="true">Previous</span>{% endif %}
+  <span>Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn" href="{{ url_for('names', q=q or None, sort=sort, dir=direction, per_page=per_page, page=page + 1) }}">Next</a>{% else %}<span class="btn is-off" aria-disabled="true">Next</span>{% endif %}
+</nav>
+{% endif %}
+<p class="note"><span class="chip chip-warn">Random</span> This device uses a private address (the second character is 2, 6, A or E). Many phones and laptops change it for each Wi-Fi network or from time to time, so a name saved against it may stop matching.</p>
+{% else %}
+<div class="empty">
+  <h2>{% if q %}Nothing matches “{{ q }}”{% else %}No names yet{% endif %}</h2>
+  <p>{% if q %}Check the spelling, or search for part of a MAC address such as <span class="data">92-B3</span>.{% else %}Once names are added to the two lists, they appear here.{% endif %}</p>
+  {% if q %}<a class="btn" href="{{ url_for('names') }}">Show everything</a>{% endif %}
+</div>
+{% endif %}
+
+{% if problems %}
+<details class="panel" open>
+  <summary><strong>{{ problems|length }} row{{ '' if problems|length == 1 else 's' }} need{{ 's' if problems|length == 1 }} attention</strong> <span class="muted">These rows are listed exactly as found.</span></summary>
+  <div class="tablewrap flat"><table class="ledger plain">
+    <thead><tr><th scope="col">File</th><th scope="col">Line</th><th scope="col">What is wrong</th><th scope="col">Row</th>{% if is_admin and writable %}<th scope="col"><span class="sr">Actions</span></th>{% endif %}</tr></thead>
+    <tbody>{% for p in problems %}
+      <tr class="{{ 'is-bad' if p.severity == 'error' else 'is-random' }}">
+        <td data-label="File" class="data file">{{ p.file }}</td><td data-label="Line" class="data">{{ p.line }}</td>
+        <td data-label="What is wrong">{{ p.reason }}</td><td data-label="Row" class="data">{{ p.text }}</td>
+        {% if is_admin and writable %}<td class="row-actions"><a class="btn btn-small" href="{{ url_for('remove_problem', kind=p.kind, line=p.line) }}">Remove<span class="sr"> line {{ p.line }}</span></a></td>{% endif %}</tr>{% endfor %}
+    </tbody></table></div>
+</details>
+{% endif %}
+{% endblock %}
