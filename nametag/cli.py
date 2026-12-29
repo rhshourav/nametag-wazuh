@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import grp
 import os
+import pwd
 import stat
 import subprocess
 import sys
@@ -109,7 +111,23 @@ def cmd_restore(cfg, a):
     print(f"Restored. The state before the restore was saved as {pre}, so this can be undone the same way.")
 
 
+TOOL = "/opt/nametag/tools/prepare-data-dir.sh"
+
+
+def _owner(st) -> str:
+    try:
+        user = pwd.getpwuid(st.st_uid).pw_name
+    except KeyError:
+        user = str(st.st_uid)
+    try:
+        group = grp.getgrgid(st.st_gid).gr_name
+    except KeyError:
+        group = str(st.st_gid)
+    return f"{user}:{group} {stat.filemode(st.st_mode)}"
+
+
 def cmd_doctor(cfg, a):
+    from . import __version__
     bad = 0
 
     def report(good, text, fix=""):
@@ -121,7 +139,7 @@ def cmd_doctor(cfg, a):
                 print(f"        fix: {fix}")
 
     me = os.popen("id -un").read().strip()
-    print(f"Checking as user {me!r}\n")
+    print(f"NameTag {__version__}. Checking as user {me!r}\n")
     report(os.access(cfg.state_dir, os.W_OK), f"state folder {cfg.state_dir} is writable", f"chown -R nametag:nametag {cfg.state_dir}")
     try:
         conn = _open(cfg)
@@ -131,16 +149,17 @@ def cmd_doctor(cfg, a):
     for label, path in (("TLS certificate", cfg.cert_file), ("TLS key", cfg.key_file)):
         report(os.access(path, os.R_OK), f"{label} readable ({path})", "re-run the installer to regenerate certificates")
     report(os.access(cfg.data_dir, os.X_OK), f"can enter {cfg.data_dir}",
-           f"sudo tools/prepare-data-dir.sh --apply   (grants read access with ACLs)")
+           f"sudo {TOOL} --writable   (shows its plan first; add --apply to make the change)")
     for name, kind in (("client_names.csv", "mac"), ("ip_names.csv", "ip")):
         path = cfg.data_file(name)
         if not os.path.exists(path):
-            report(False, f"{name} exists", f"check the data_dir setting in /etc/nametag/nametag.conf")
+            report(False, f"{name} exists", f"check data_dir in /etc/nametag/nametag.conf")
             continue
         st = os.stat(path)
-        owner = f"{st.st_uid}:{st.st_gid} mode {stat.filemode(st.st_mode)}"
+        owner = _owner(st)
         if not os.access(path, os.R_OK):
-            report(False, f"{name} readable ({owner})", "sudo tools/prepare-data-dir.sh --apply")
+            report(False, f"{name} readable by NameTag (file is {owner})",
+                   f"sudo {TOOL} --writable   (read-only alternative: {TOOL} --read). Dry run first; add --apply to change.")
             continue
         d = store.load_csv(path, kind, name)
         errs = sum(1 for p in d.problems if p.severity == "error")

@@ -51,7 +51,7 @@ def test_empty_allowlist_fails_closed_to_installer_list(app):
 def test_security_headers(app):
     r = Browser(app).get("/login")
     h = r.headers
-    assert "script-src 'self'" in h["Content-Security-Policy"] and "unsafe-inline" not in h["Content-Security-Policy"]
+    assert "script-src 'nonce-" in h["Content-Security-Policy"] and "unsafe-inline" not in h["Content-Security-Policy"]
     assert h["X-Content-Type-Options"] == "nosniff" and h["Referrer-Policy"] == "same-origin"
     assert h["Cache-Control"] == "no-store" and "max-age" in h["Strict-Transport-Security"]
     assert "frame-ancestors 'none'" in h["Content-Security-Policy"]

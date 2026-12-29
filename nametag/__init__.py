@@ -1,6 +1,6 @@
 # NameTag · Created by rhshourav
 """NameTag, the Client Name Manager."""
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def create_app(config_path=None, overrides=None):

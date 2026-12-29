@@ -82,6 +82,9 @@ run chown -R root:root /opt/nametag
 run chmod -R go-w /opt/nametag
 run python3 -m compileall -q /opt/nametag
 run install -m 0755 "$SRC/packaging/nametag-admin" /usr/local/sbin/nametag-admin
+run rm -rf /opt/nametag/tools
+run cp -a "$SRC/tools" /opt/nametag/tools
+run chmod 0755 /opt/nametag/tools/prepare-data-dir.sh
 
 say "Checking that NameTag loads with this machine's Python libraries"
 if [[ $DRY -eq 1 ]]; then echo "    + import the program as the service user (stops here if it cannot load)"; else

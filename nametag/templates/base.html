@@ -6,10 +6,9 @@
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
 <title>{% block title %}NameTag{% endblock %} · NameTag</title>
-<script src="{{ url_for('static', filename='theme.js', v=version) }}"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=version) }}">
+<script nonce="{{ nonce }}">{{ inline.theme|safe }}</script>
+<style nonce="{{ nonce }}">{{ inline.css|safe }}</style>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg', v=version) }}">
-<script src="{{ url_for('static', filename='app.js', v=version) }}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <a class="skip" href="#main">Skip to content</a>
@@ -45,5 +44,6 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">NameTag · Created by rhshourav</footer>
+<script nonce="{{ nonce }}">{{ inline.js|safe }}</script>
 </body>
 </html>

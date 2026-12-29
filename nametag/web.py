@@ -7,6 +7,9 @@ state-changing request needs an admin unless the route is explicitly marked @vie
 from __future__ import annotations
 
 import json
+import os
+import re
+import secrets
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -18,8 +21,12 @@ from . import __version__, access, auth, backups, db, netutil, service, store, w
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 PER_PAGE = (25, 50, 100)
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-       "font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+def csp(nonce: str) -> str:
+    """No 'unsafe-inline' anywhere: the only inline code allowed is the page's own, marked with this request's nonce."""
+    return (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self' data:; "
+            "font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+
+
 MESSAGES = {
     400: "That form is out of date or incomplete. Go back, reload the page and try again.",
     403: "You do not have permission to do that.",
@@ -65,7 +72,16 @@ def cert_days_left(path: str, _cache={}):
 
 
 def init_app(app, cfg):
-    ext = SimpleNamespace(cfg=cfg, access=access.AccessControl(cfg), denied={})
+    # The theme (CSS) and the small scripts are placed inside every page, so a page can never arrive unstyled
+    # or with an old stylesheet cached from before an upgrade. The files stay the single source of truth.
+    def read_asset(name):
+        with open(os.path.join(app.root_path, "static", name), encoding="utf-8") as fh:
+            text = fh.read()
+        if re.search(r"</(script|style)", text, re.I):
+            raise RuntimeError(f"{name} contains a closing tag and cannot be embedded safely")
+        return text
+    inline = SimpleNamespace(css=read_asset("app.css"), js=read_asset("app.js"), theme=read_asset("theme.js"))
+    ext = SimpleNamespace(cfg=cfg, access=access.AccessControl(cfg), denied={}, inline=inline)
     app.extensions["nametag"] = ext
     app.config.update(SECRET_KEY=cfg.secret_key, MAX_CONTENT_LENGTH=2 * 1024 * 1024,
                       MAX_FORM_MEMORY_SIZE=512 * 1024, SEND_FILE_MAX_AGE_DEFAULT=3600)
@@ -87,8 +103,14 @@ def init_app(app, cfg):
 
     # ------------------------------------------------------------ guard
 
+    def nonce():
+        if "nonce" not in g:
+            g.nonce = secrets.token_urlsafe(16)
+        return g.nonce
+
     @app.before_request
     def guard():
+        nonce()
         g.user, g.csrf, g.flashes, g.expired = None, "", [], False
         ip = request.remote_addr or ""
         if not ext.access.permitted(ip):
@@ -133,7 +155,7 @@ def init_app(app, cfg):
     @app.after_request
     def secure_headers(resp):
         h = resp.headers
-        h["Content-Security-Policy"] = CSP
+        h["Content-Security-Policy"] = csp(nonce())
         h["X-Content-Type-Options"] = "nosniff"
         # not "no-referrer": with that policy browsers send "Origin: null" on form posts and our origin check would refuse everyone
         h["Referrer-Policy"] = "same-origin"
@@ -151,7 +173,7 @@ def init_app(app, cfg):
         nav = [("names", "Names")]
         if user is not None and user["role"] == "admin":
             nav.append(("settings", "Settings"))
-        return dict(user=user, csrf_token=g.get("csrf", ""), version=__version__,
+        return dict(user=user, csrf_token=g.get("csrf", ""), version=__version__, nonce=nonce(), inline=ext.inline,
                     flashes=g.get("flashes", []), nav=nav)
 
     @app.errorhandler(Exception)

@@ -22,7 +22,7 @@ class WriteError(Exception):
 
 
 WRITE_HELP = ("NameTag is not allowed to save to the name files yet. "
-              "Ask the administrator to run: sudo ./tools/prepare-data-dir.sh --writable")
+              "Ask the administrator to run: sudo /opt/nametag/tools/prepare-data-dir.sh --writable")
 
 
 @contextlib.contextmanager

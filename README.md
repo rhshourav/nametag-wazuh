@@ -17,6 +17,13 @@ sudo ./install.sh --admin-ip <YOUR-PC-IP>
 The installer now checks that NameTag actually loads **before** it starts anything. If it cannot, it stops, prints the error and the
 library versions it found, and starts nothing.
 
+## Revision 2: the theme travels inside every page
+
+The stylesheet, dark/light switch and small scripts are now embedded in each page (protected by a per-request security token, still with no
+`unsafe-inline`). A page can no longer arrive unstyled, and an upgrade can no longer leave you with an old cached stylesheet. Verified in
+Chromium with every `/static` CSS and JS request blocked. `sudo nametag-admin doctor` now shows owner names and the exact command to run, and the
+tools are kept at `/opt/nametag/tools/`. Upgrade by running `sudo ./install.sh` again; no hard refresh is needed.
+
 ## What is new in Phase 2
 
 | Area | What you get |
