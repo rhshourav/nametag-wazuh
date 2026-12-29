@@ -249,8 +249,9 @@ def process_remove_line(cfg, conn, kind: str, line: int, version: str, who: str,
         data = macs if kind == "mac" else ips
         if version != data.version:
             return Outcome(errors={"_": STALE})
-        if line not in {p.line for p in data.problems}:
-            return Outcome(errors={"_": "That row is not flagged as a problem, so it cannot be removed here. Use Delete on the Names table."})
+        if line not in {p.line for p in data.problems if p.removable}:
+            return Outcome(errors={"_": "That row is not one that Wazuh already ignores, so it cannot be removed here. "
+                                        "Use Edit or Delete on the Names table instead."})
         fields = store.record_fields(data, line)
         ops = ({}, {line}, [])
         none = ({}, set(), [])

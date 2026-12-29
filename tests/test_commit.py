@@ -282,3 +282,22 @@ def test_a_damaged_or_forged_backup_is_refused_and_nothing_changes(app):
         with pytest.raises(backups.BackupError):
             backups.load(cfg, evil)
     assert data_bytes(app, "client_names.csv") == before
+
+
+def test_remove_row_refuses_good_rows_with_extra_columns(app):
+    with open(cfg_of(app).data_file("client_names.csv"), "a") as fh:
+        fh.write("KEVIN,2C-20-0B-3C-28-46,0\n")
+    cfg, conn = cfg_of(app), dbc(app)
+    m = store.load_csv(cfg.data_file("client_names.csv"), "mac", "m")
+    kevin = next(e for e in m.live if e.name == "KEVIN")
+    before = data_bytes(app, "client_names.csv")
+    out = service.process_remove_line(cfg, conn, "mac", kevin.line, m.version, "t", "x")
+    assert not out.saved and "not one that Wazuh already ignores" in out.errors["_"]
+    assert data_bytes(app, "client_names.csv") == before
+
+
+def test_editing_a_row_keeps_its_third_column(app):
+    with open(cfg_of(app).data_file("client_names.csv"), "a") as fh:
+        fh.write("KEVIN,2C-20-0B-3C-28-46,0\n")
+    assert run(app, form_for(app, mac="2C-20-0B-3C-28-46", person="Kevin Lee")).saved
+    assert data_bytes(app, "client_names.csv").endswith(b"Kevin Lee,2C-20-0B-3C-28-46,0\n")

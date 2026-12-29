@@ -43,7 +43,8 @@ def test_problem_rows_are_explained():
     d = parse("Name,Mac Address\nONLYONE\nGOOD,AA-BB-CC-DD-EE-01\nBAD,12-34\n,AA-BB-CC-DD-EE-02\nEXTRA,AA-BB-CC-DD-EE-03,x\n\"NL a\nb\",AA-BB-CC-DD-EE-04\n")
     by_line = {p.line: p for p in d.problems}
     assert "only one column" in by_line[2].reason and "not a valid MAC" in by_line[4].reason
-    assert "empty" in by_line[5].reason and by_line[6].severity == "warning" and "extra columns" in by_line[6].reason
+    assert "empty" in by_line[5].reason and 6 not in by_line              # extra columns are not a problem
+    assert any("more than two columns" in n for n in d.notes)
     assert any("line break" in p.reason for p in d.problems)
     assert {e.name for e in d.live} == {"GOOD", "EXTRA", "NL a\nb"}
 
@@ -108,3 +109,19 @@ def test_rows_link_via_arp_and_search_and_natural_sort():
     assert [r.person for r in store.query_rows(rows, "92b3")] == ["TAZIN"]
     assert [r.person for r in store.query_rows(rows, "92:B3:8F")] == ["TAZIN"]
     assert [r.pc for r in store.query_rows(rows, "18.9")] == ["USL-PC9"]
+
+
+def test_a_third_column_on_every_row_is_one_note_not_hundreds_of_alarms():
+    """Real-world pattern: KEVIN,2C-20-0B-3C-28-46,0  (Wazuh ignores the extra column)."""
+    rows = "".join(f'"Person {i}",AA-BB-CC-DD-{i // 256:02X}-{i % 256:02X},0\n' for i in range(710))
+    d = parse("Name,Mac Address\n" + rows)
+    assert len(d.live) == 710 and d.problems == [] and len(d.notes) == 1 and "710 rows" in d.notes[0] and "“0”" in d.notes[0]
+
+
+def test_only_rows_wazuh_already_ignores_are_removable():
+    d = parse("Name,Mac Address\nGOOD,AA-BB-CC-DD-EE-01,0\nBAD,12-34\nOLD,AA-BB-CC-DD-EE-02\nNEW,AA-BB-CC-DD-EE-02\n\"Line\nbreak\",AA-BB-CC-DD-EE-03\n")
+    flags = {p.reason.split(".")[0][:30]: p.removable for p in d.problems}
+    assert [p.removable for p in d.problems if "not a valid MAC" in p.reason] == [True]
+    assert [p.removable for p in d.problems if "Same MAC" in p.reason] == [True]
+    assert [p.removable for p in d.problems if "line break" in p.reason] == [False]      # a live row: fix it with Edit
+    assert not any(p.line == 2 for p in d.problems)                                         # GOOD (with its third column) is not listed at all

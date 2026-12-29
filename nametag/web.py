@@ -311,7 +311,7 @@ def init_app(app, cfg):
             q=q, sort=sort, direction=direction, per_page=per_page, per_pages=PER_PAGE, page=page, pages=pages,
             stats=dict(named=len(macs.live), pcs=len(ips.live), links=sum(1 for r in rows if r.link),
                        updated=max(macs.mtime, ips.mtime)),
-            problems=sorted(macs.problems + ips.problems, key=lambda p: (p.file, p.line)),
+            problems=sorted(macs.problems + ips.problems, key=lambda p: (p.file, p.line)), notes=macs.notes + ips.notes,
             file_errors=[d for d in (macs, ips) if d.error], is_admin=is_admin, writable=writable, why_not=why_not,
             versions={"mac": macs.version, "ip": ips.version},
             cert_warning=days if days is not None and days < 30 else None)
@@ -425,7 +425,7 @@ def init_app(app, cfg):
             line = int(request.args.get("line", ""))
         except ValueError:
             line = -1
-        prob = next((p for p in data.problems if p.line == line), None) if data else None
+        prob = next((p for p in data.problems if p.line == line and p.removable), None) if data else None
         if prob is None:
             abort(404, "That row is no longer flagged. Go back to the list and reload it.")
         return render_template("confirm.html", title="Remove this row?", facts=[f"{prob.file}, line {prob.line}: {prob.text}", prob.reason],

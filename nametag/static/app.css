@@ -113,6 +113,7 @@ textarea { line-height: 1.5; resize: vertical; }
 .ledger .data { white-space: nowrap; } .ledger td.file { overflow-wrap: normal; white-space: nowrap; } .ledger.plain .data { white-space: normal; } .none { color: var(--muted); }
 .pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
 .note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
+.notes { margin-top: 1.25rem; padding: .8rem 1rem; border-left: 4px solid var(--info); background: var(--info-bg); color: var(--info); border-radius: 6px; font-size: .95rem; } .notes ul { margin: .35rem 0 0; padding-left: 1.2rem; }
 .empty { background: var(--surface); border: 1px dashed var(--field); border-radius: 8px; padding: 2.25rem 1.5rem; text-align: center; } .empty p { margin: 0 auto 1rem; }
 .panel { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; } .panel > summary { padding: .9rem 1rem; cursor: pointer; } .panel > summary .muted { margin-left: .5rem; }
 .flat-panel { padding: 1.25rem 1.25rem .5rem; max-width: 46rem; margin-top: 0; margin-bottom: 1.25rem; }

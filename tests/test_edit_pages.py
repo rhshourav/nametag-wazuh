@@ -105,7 +105,7 @@ def test_problem_rows_can_be_removed_but_good_rows_cannot_be_smuggled_in(admin, 
     assert admin.get(f"/problems/remove?kind=mac&line={good.line}").status_code == 404
     token = admin.token(admin.get(f"/problems/remove?kind=mac&line={bad.line}"))
     r = admin.post("/problems/remove", {"_csrf": token, "kind": "mac", "line": str(good.line), "v": m.version})
-    assert r.status_code == 302 and b"TAZIN" in data_bytes(app, "client_names.csv") and "not flagged" in text(admin.get("/names"))
+    assert r.status_code == 302 and b"TAZIN" in data_bytes(app, "client_names.csv") and "not one that Wazuh already ignores" in text(admin.get("/names"))
     r = admin.post("/problems/remove", {"_csrf": token, "kind": "mac", "line": str(bad.line), "v": m.version})
     assert r.status_code == 302 and b"BADMAC" not in data_bytes(app, "client_names.csv")
     assert admin.post("/problems/remove", {"_csrf": token, "kind": "mac", "line": "abc", "v": m.version}).status_code == 400
@@ -158,3 +158,19 @@ def test_new_pages_have_no_external_assets_or_inline_code(admin):
 
 def test_viewer_listed_addresses_are_unchanged_by_all_this(app):
     assert Browser(app, ADMIN_IP).get("/login").status_code == 200 and Browser(app, "192.168.22.4").get("/login").status_code == 403
+
+
+def test_a_file_full_of_third_columns_shows_one_note_and_no_remove_buttons(admin, app):
+    rows = "".join(f'"Person {i}",AA-BB-CC-DD-{i // 256:02X}-{i % 256:02X},0\n' for i in range(300))
+    with open(cfg_of(app).data_file("client_names.csv"), "w") as fh:
+        fh.write("Name,Mac Address\n" + rows)
+    html = text(admin.get("/names"))
+    assert "Good to know" in html and "300 rows in client_names.csv" in html
+    assert "kind=mac" not in html                                   # no Remove button for any client_names.csv row
+    assert "1 row needs attention" in html and "kind=ip" in html     # only the genuinely broken BADIP row in ip_names.csv
+    assert admin.get("/problems/remove?kind=mac&line=2").status_code == 404
+    token = admin.csrf("/names")
+    v = store.load_csv(cfg_of(app).data_file("client_names.csv"), "mac", "m").version
+    admin.post("/problems/remove", {"_csrf": token, "kind": "mac", "line": "2", "v": v})
+    assert b'"Person 0",AA-BB-CC-DD-00-00,0' in data_bytes(app, "client_names.csv")                         # a hand-made request cannot remove it either
+    assert "not one that Wazuh already ignores" in text(admin.get("/names"))

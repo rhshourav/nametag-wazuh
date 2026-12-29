@@ -80,4 +80,4 @@ def test_details_validation():
 
 def test_legacy_apostrophe_is_flagged():
     d = store.parse_text("Name,Mac Address\nO'Brien,AA-BB-CC-DD-EE-01\n", "mac", "f.csv")
-    assert len(d.live) == 1 and any("apostrophes" in p.reason for p in d.problems)
+    assert len(d.live) == 1 and not d.problems and any("apostrophe" in n for n in d.notes)

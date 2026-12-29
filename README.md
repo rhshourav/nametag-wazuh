@@ -17,6 +17,14 @@ sudo ./install.sh --admin-ip <YOUR-PC-IP>
 The installer now checks that NameTag actually loads **before** it starts anything. If it cannot, it stops, prints the error and the
 library versions it found, and starts nothing.
 
+## Revision 3: fewer false alarms, safer Remove
+
+* A third column on a row (for example `KEVIN,2C-20-0B-3C-28-46,0`) is **not a problem**. Wazuh ignores it and NameTag keeps it when it saves.
+  It is now one summary note ("Good to know"), not one alarm per row. Same for names with an apostrophe.
+* **Remove** is only offered on rows Wazuh already ignores (invalid rows and shadowed duplicates), and the server refuses it for anything else,
+  even from a hand-made request. A good row can only be removed with Delete, which asks first.
+* Checked against a 710-row file shaped like a real one: the page renders in about 45 ms.
+
 ## Revision 2: the theme travels inside every page
 
 The stylesheet, dark/light switch and small scripts are now embedded in each page (protected by a per-request security token, still with no

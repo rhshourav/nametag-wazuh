@@ -67,6 +67,8 @@
 </div>
 {% endif %}
 
+{% if notes %}<div class="notes" role="note"><strong>Good to know.</strong> These are not problems and nothing needs to be done.<ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></div>{% endif %}
+
 {% if problems %}
 <details class="panel" open>
   <summary><strong>{{ problems|length }} row{{ '' if problems|length == 1 else 's' }} need{{ 's' if problems|length == 1 }} attention</strong> <span class="muted">These rows are listed exactly as found.</span></summary>
@@ -76,7 +78,7 @@
       <tr class="{{ 'is-bad' if p.severity == 'error' else 'is-random' }}">
         <td data-label="File" class="data file">{{ p.file }}</td><td data-label="Line" class="data">{{ p.line }}</td>
         <td data-label="What is wrong">{{ p.reason }}</td><td data-label="Row" class="data">{{ p.text }}</td>
-        {% if is_admin and writable %}<td class="row-actions"><a class="btn btn-small" href="{{ url_for('remove_problem', kind=p.kind, line=p.line) }}">Remove<span class="sr"> line {{ p.line }}</span></a></td>{% endif %}</tr>{% endfor %}
+        {% if is_admin and writable %}<td class="row-actions">{% if p.removable %}<a class="btn btn-small" href="{{ url_for('remove_problem', kind=p.kind, line=p.line) }}">Remove<span class="sr"> line {{ p.line }}</span></a>{% endif %}</td>{% endif %}</tr>{% endfor %}
     </tbody></table></div>
 </details>
 {% endif %}

@@ -37,6 +37,7 @@ class Problem:
     reason: str
     text: str
     kind: str = ""                 # "mac" or "ip": which file the row is in
+    removable: bool = False        # only rows Wazuh already ignores may be removed from the "needs attention" list
 
 
 @dataclass
@@ -52,6 +53,7 @@ class CsvData:
     newline: str = "\n"
     lossy: bool = False            # file contains bytes that are not valid UTF-8
     text: str = ""                 # decoded content (without BOM); used to rewrite single rows
+    notes: list = field(default_factory=list)   # harmless observations, summarised once (not per row)
     error: str | None = None
 
     @property
@@ -72,7 +74,7 @@ def split_records(text: str):
 def parse_text(text: str, kind: str, label: str) -> CsvData:
     data = CsvData(kind=kind, label=label)
     noun = "MAC address" if kind == "mac" else "IP address"
-    first = True
+    first, extra, extra_sample, quoted = True, 0, "", 0
     try:
         for line, fields, raw in split_records(text):
             if not fields or all(not f.strip() for f in fields):
@@ -81,7 +83,7 @@ def parse_text(text: str, kind: str, label: str) -> CsvData:
             is_first, first = first, False
 
             def problem(sev, reason):
-                data.problems.append(Problem(label, line, sev, reason, snippet, kind))
+                data.problems.append(Problem(label, line, sev, reason, snippet, kind, removable=(sev == "error")))
 
             if len(fields) < 2:
                 problem("error", f"This row has only one column. Each row needs a name and a {noun}.")
@@ -115,14 +117,22 @@ def parse_text(text: str, kind: str, label: str) -> CsvData:
                 problem("warning", "The name contains a line break or control character, "
                                    "which breaks the script pasted into Wazuh.")
             if "'" in name or "\\" in name:
-                problem("warning", "update-names.sh removes apostrophes and backslashes from names, so the Wazuh "
-                                   "dashboard shows a slightly different name than this file.")
+                quoted += 1
             if len(fields) > 2:
-                problem("warning", "This row has extra columns. Only the first two are used.")
+                extra += 1
+                extra_sample = extra_sample or fields[2].strip()[:20]
             data.entries.append(Entry(name=name, key=key, line=line))
     except csv.Error as exc:
         data.error = f"{label} could not be read as a CSV file ({exc})."
         return data
+
+    if extra:
+        data.notes.append(f"{extra} row{'s' if extra != 1 else ''} in {label} ha{'ve' if extra != 1 else 's'} more than two columns"
+                          f"{f' (for example “{extra_sample}”)' if extra_sample else ''}. Wazuh ignores the extra columns, "
+                          "and NameTag keeps them exactly as they are when it saves.")
+    if quoted:
+        data.notes.append(f"{quoted} name{'s' if quoted != 1 else ''} in {label} contain{'' if quoted != 1 else 's'} an apostrophe or backslash. "
+                          "update-names.sh removes those characters, so the Wazuh dashboard shows the name without them.")
 
     # Consumers keep the LAST row for a repeated key; flag the earlier ones.
     by_key: dict[str, list] = {}
@@ -135,7 +145,7 @@ def parse_text(text: str, kind: str, label: str) -> CsvData:
             data.problems.append(Problem(
                 label, e.line, "warning",
                 f"Same {noun} as line {winner.line}. Wazuh uses the later row (“{winner.name}”), "
-                f"so “{e.name}” is ignored.", f"{e.name}, {e.key}", kind))
+                f"so “{e.name}” is ignored.", f"{e.name}, {e.key}", kind, removable=True))
     data.problems.sort(key=lambda p: p.line)
     return data
 
