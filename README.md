@@ -17,6 +17,11 @@ sudo ./install.sh --admin-ip <YOUR-PC-IP>
 The installer now checks that NameTag actually loads **before** it starts anything. If it cannot, it stops, prints the error and the
 library versions it found, and starts nothing.
 
+## Revision 4: installer no longer stops when it cannot tell which PC you are on
+
+`sudo` hides the SSH variables, which made `install.sh` stop with `SSH_CLIENT: unbound variable` when `--admin-ip` was not given. It now tries
+several ways to find your PC, and if none works it warns and carries on. On a re-run it keeps the admin list you already have. All scripts pass `shellcheck`.
+
 ## Revision 3: fewer false alarms, safer Remove
 
 * A third column on a row (for example `KEVIN,2C-20-0B-3C-28-46,0`) is **not a problem**. Wazuh ignores it and NameTag keeps it when it saves.

@@ -5,10 +5,10 @@
 #   --writable            what editing needs (see the plan it prints). Refuses to run if it could cut off
 #                         whatever reads these files for Wazuh. The original state is saved for rollback.
 set -euo pipefail
-DATA_DIR=/mnt/security-ssd/geoip; APPLY=0; MODE=read; U=nametag; ROLL=/var/lib/nametag/rollback
+DATA_DIR=/mnt/security-ssd/geoip; APPLY=0; MODE='read'; U=nametag; ROLL=/var/lib/nametag/rollback
 CSVS=(client_names.csv ip_names.csv); FILES=("${CSVS[@]}" wifi_arp_state.json)
 while [[ $# -gt 0 ]]; do case "$1" in
-  --apply) APPLY=1;; --read) MODE=read;; --writable) MODE=writable;; --data-dir) DATA_DIR=$2; shift;;
+  --apply) APPLY=1;; --read) MODE='read';; --writable) MODE='writable';; --data-dir) DATA_DIR=$2; shift;;
   -h|--help) sed -n '2,8p' "$0"; exit 0;; *) echo "Unknown option: $1" >&2; exit 2;; esac; shift; done
 command -v setfacl >/dev/null && command -v getfacl >/dev/null || { echo "Install the 'acl' package first: apt-get install acl" >&2; exit 1; }
 id "$U" >/dev/null 2>&1 || { echo "The $U user does not exist yet. Run install.sh first." >&2; exit 1; }

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DRY=0; BIND_IP=192.168.18.34; PORT=8443; DATA_DIR=/mnt/security-ssd/geoip; ADMIN_USER=admin
+DRY=0; BIND_IP=192.168.18.34; PORT=8443; DATA_DIR=/mnt/security-ssd/geoip; ADMIN_USER="admin"
 GRANT_READ=0; FIREWALL=1; RENEW_CERT=0; ADMIN_IPS=()
 WIFI_RANGES="192.168.22.0/23"; WIRED_RANGES="192.168.16.0/22, 192.168.20.0/23"
 
@@ -46,15 +46,31 @@ say "Checking this machine"
 echo "    OS: ${PRETTY_NAME:-unknown}"
 command -v systemctl >/dev/null || die "systemd is required."
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || die "Python 3.9 or newer is required."
-ip -4 addr show 2>/dev/null | grep -qw "$BIND_IP" || warn "$BIND_IP is not an address of this machine. NameTag will not start until it is."
-if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$PORT\$"; then
+addrs=$(ip -4 addr show 2>/dev/null || true)
+grep -qw "$BIND_IP" <<<"$addrs" || warn "$BIND_IP is not an address of this machine. NameTag will not start until it is."
+listening=$(ss -ltn 2>/dev/null | awk '{print $4}' || true)
+if grep -qE "[:.]$PORT\$" <<<"$listening"; then
   systemctl is-active --quiet nametag 2>/dev/null || die "Port $PORT is already in use by something else."; fi
 [[ -d $DATA_DIR ]] || warn "$DATA_DIR does not exist. NameTag will show a clear message until it does."
 for f in client_names.csv ip_names.csv; do [[ -e $DATA_DIR/$f ]] || warn "$DATA_DIR/$f not found."; done
-if [[ ${#ADMIN_IPS[@]} -eq 0 ]]; then
-  cand="${SSH_CLIENT%% *}"; [[ ${cand:-} =~ $ipv4 ]] || cand="$(who -m 2>/dev/null | sed -n 's/.*(\(.*\)).*/\1/p')"
-  if [[ ${cand:-} =~ $ipv4 ]]; then ADMIN_IPS=("$cand"); echo "    Admin PC (the one you are connected from): $cand"
-  else warn "No admin PC address given. Until you add one, only this server can open NameTag. Fix: sudo nametag-admin allowlist add <PC-IP>"; fi
+# Which PC is the administrator on? sudo hides the SSH variables, so try several ways and never fail the install over it.
+detect_admin_ip() {
+  local c="${SSH_CLIENT:-}" peers
+  c="${c%% *}"
+  if [[ $c =~ $ipv4 ]]; then echo "$c"; return 0; fi
+  c=$(who -m 2>/dev/null | sed -n 's/.*(\(.*\)).*/\1/p' || true)
+  if [[ $c =~ $ipv4 ]]; then echo "$c"; return 0; fi
+  peers=$(ss -Htn state established '( sport = :22 )' 2>/dev/null | awk '{print $NF}' | sed 's/:[0-9]*$//' | sort -u || true)
+  if [[ $peers =~ $ipv4 && $(grep -c . <<<"$peers") -eq 1 ]]; then echo "$peers"; return 0; fi   # exactly one SSH session open
+  return 0
+}
+if [[ -e /etc/nametag/nametag.conf ]]; then
+  echo "    Existing configuration found: the list of admin PCs is kept as it is (change it in Settings)."
+  [[ ${#ADMIN_IPS[@]} -eq 0 ]] || warn "NameTag is already configured, so --admin-ip is ignored. Use Settings, or: sudo nametag-admin allowlist add <PC-IP>"
+elif [[ ${#ADMIN_IPS[@]} -eq 0 ]]; then
+  cand=$(detect_admin_ip || true)
+  if [[ $cand =~ $ipv4 ]]; then ADMIN_IPS=("$cand"); echo "    Admin PC (the one you are connected from): $cand"
+  else warn "Could not tell which PC you are using. Until you add one, only this server can open NameTag. Fix: sudo nametag-admin allowlist add <PC-IP>   (or re-run with --admin-ip <PC-IP>)"; fi
 fi
 for a in "${ADMIN_IPS[@]:-}"; do [[ -z $a || $a =~ $ipv4 || $a =~ ^[0-9.]+/[0-9]+$ ]] || die "Not a valid address: $a"; done
 
@@ -155,7 +171,8 @@ fi
 run systemctl daemon-reload
 
 # ---------------------------------------------------------------- 7. data access and first administrator
-if [[ $GRANT_READ -eq 1 ]]; then say "Granting read access to the name files"; run "$SRC/tools/prepare-data-dir.sh" --data-dir "$DATA_DIR" $([[ $DRY -eq 1 ]] || echo --apply)
+apply_flag=(); [[ $DRY -eq 1 ]] || apply_flag=(--apply)
+if [[ $GRANT_READ -eq 1 ]]; then say "Granting read access to the name files"; run "$SRC/tools/prepare-data-dir.sh" --data-dir "$DATA_DIR" ${apply_flag[@]+"${apply_flag[@]}"}
 else say "Checking read access to the name files (nothing is changed)"; [[ $DRY -eq 1 ]] || "$SRC/tools/prepare-data-dir.sh" --data-dir "$DATA_DIR" || true; fi
 
 FIRST_PW=""
