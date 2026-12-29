@@ -313,7 +313,7 @@ def init_app(app, cfg):
                        updated=max(macs.mtime, ips.mtime)),
             problems=sorted(macs.problems + ips.problems, key=lambda p: (p.file, p.line)), notes=macs.notes + ips.notes,
             file_errors=[d for d in (macs, ips) if d.error], is_admin=is_admin, writable=writable, why_not=why_not,
-            versions={"mac": macs.version, "ip": ips.version},
+            versions={"mac": macs.version, "ip": ips.version}, exact_dupes=sum(1 for p in macs.problems + ips.problems if p.same_name),
             cert_warning=days if days is not None and days < 30 else None)
 
     # ------------------------------------------------------------ add, edit, delete
@@ -405,6 +405,66 @@ def init_app(app, cfg):
                                hidden={"old_mac": em.key if em else "", "old_ip": ei.key if ei else "", "vm": macs.version, "vi": ips.version},
                                note="It is removed from the name list straight away. A backup is kept, so it can be restored.")
 
+    def load_for(kind):
+        if kind not in ("mac", "ip"):
+            abort(404, "Unknown list.")
+        return store.load_csv(cfg.data_file(store.MAC_FILE if kind == "mac" else store.IP_FILE), kind, "")
+
+    @app.route("/problems/remove-duplicates", methods=["GET", "POST"])
+    @admin_only
+    def remove_duplicates():
+        macs = store.load_csv(cfg.data_file(store.MAC_FILE), "mac", store.MAC_FILE)
+        ips = store.load_csv(cfg.data_file(store.IP_FILE), "ip", store.IP_FILE)
+        if request.method == "POST":
+            f = request.form
+            out, err = storage_call(lambda: service.process_remove_exact_duplicates(
+                cfg, get_db(), f.get("vm", ""), f.get("vi", ""), g.user["username"], request.remote_addr))
+            problem = err[0] if err else (out.errors.get("_") if out.errors else None)
+            flash(problem or out.message, "bad" if problem else "ok")
+            return redirect(url_for("names"))
+        rows = [p for p in macs.problems + ips.problems if p.removable and p.same_name]
+        if not rows:
+            abort(404, "There are no exact duplicates left to remove.")
+        shown = [f"{p.file}, line {p.line}: {p.text}" for p in rows[:25]] + ([f"... and {len(rows) - 25} more"] if len(rows) > 25 else [])
+        return render_template("confirm.html", title=f"Remove {len(rows)} exact duplicate{'s' if len(rows) != 1 else ''}?", facts=shown,
+                               button=f"Remove {len(rows)}", action=url_for("remove_duplicates"), cancel=url_for("names"),
+                               hidden={"vm": macs.version, "vi": ips.version},
+                               note="Each of these is a second copy of a row that is already listed with the same name and address. "
+                                    "Wazuh already treats them as one, so the names in alerts do not change. One backup is kept.")
+
+    @app.route("/problems/prefer", methods=["GET", "POST"])
+    @admin_only
+    def prefer_row():
+        if request.method == "POST":
+            f = request.form
+            try:
+                line = int(f.get("line", ""))
+            except ValueError:
+                abort(400)
+            out, err = storage_call(lambda: service.process_prefer_row(
+                cfg, get_db(), f.get("kind", ""), line, f.get("v", ""), g.user["username"], request.remote_addr))
+            problem = err[0] if err else (out.errors.get("_") if out.errors else None)
+            flash(problem or out.message, "bad" if problem else "ok")
+            return redirect(url_for("names"))
+        kind = request.args.get("kind", "")
+        data = load_for(kind)
+        try:
+            line = int(request.args.get("line", ""))
+        except ValueError:
+            line = -1
+        prob = next((p for p in data.problems if p.line == line and p.winner_line and not p.same_name), None)
+        if prob is None:
+            abort(404, "That row is no longer an ignored duplicate. Go back to the list and reload it.")
+        e = next(x for x in data.entries if x.line == line)
+        new_winner = [x for x in data.entries if x.key == e.key and x.line != prob.winner_line][-1]
+        return render_template("confirm.html", title="Use this row instead?",
+                               facts=[f"{e.key} is listed more than once.", f"Wazuh uses “{prob.winner_name}” today (line {prob.winner_line}).",
+                                      f"After this, Wazuh will use “{new_winner.name}” (line {new_winner.line})."],
+                               button="Use this row instead", action=url_for("prefer_row"), cancel=url_for("names"),
+                               hidden={"kind": kind, "line": str(line), "v": data.version},
+                               note=f"This removes the row for “{prob.winner_name}” and changes the name shown in alerts for this address. "
+                                    "A backup is kept, so it can be undone.")
+
     @app.route("/problems/remove", methods=["GET", "POST"])
     @admin_only
     def remove_problem():
@@ -431,7 +491,9 @@ def init_app(app, cfg):
         return render_template("confirm.html", title="Remove this row?", facts=[f"{prob.file}, line {prob.line}: {prob.text}", prob.reason],
                                button="Remove row", action=url_for("remove_problem"), cancel=url_for("names"),
                                hidden={"kind": kind, "line": str(line), "v": data.version},
-                               note="A backup is kept, so this can be undone.")
+                               note=("Wazuh already treats these as one, so alerts do not change. A backup is kept." if prob.same_name else
+                                     f"Alerts keep showing “{prob.winner_name}”: this row is already ignored, so nothing changes. A backup is kept." if prob.winner_line else
+                                     "Wazuh already ignores this row, so nothing changes in alerts. A backup is kept."))
 
     # ------------------------------------------------------------ settings
 

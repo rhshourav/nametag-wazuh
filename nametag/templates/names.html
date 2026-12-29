@@ -72,13 +72,14 @@
 {% if problems %}
 <details class="panel" open>
   <summary><strong>{{ problems|length }} row{{ '' if problems|length == 1 else 's' }} need{{ 's' if problems|length == 1 }} attention</strong> <span class="muted">These rows are listed exactly as found.</span></summary>
+  {% if is_admin and writable and exact_dupes %}<div class="bulk"><a class="btn btn-primary" href="{{ url_for('remove_duplicates') }}">Remove all {{ exact_dupes }} exact duplicate{{ '' if exact_dupes == 1 else 's' }}</a><span class="muted">Safe: the names in Wazuh alerts do not change.</span></div>{% endif %}
   <div class="tablewrap flat"><table class="ledger plain">
     <thead><tr><th scope="col">File</th><th scope="col">Line</th><th scope="col">What is wrong</th><th scope="col">Row</th>{% if is_admin and writable %}<th scope="col"><span class="sr">Actions</span></th>{% endif %}</tr></thead>
     <tbody>{% for p in problems %}
       <tr class="{{ 'is-bad' if p.severity == 'error' else 'is-random' }}">
         <td data-label="File" class="data file">{{ p.file }}</td><td data-label="Line" class="data">{{ p.line }}</td>
-        <td data-label="What is wrong">{{ p.reason }}</td><td data-label="Row" class="data">{{ p.text }}</td>
-        {% if is_admin and writable %}<td class="row-actions">{% if p.removable %}<a class="btn btn-small" href="{{ url_for('remove_problem', kind=p.kind, line=p.line) }}">Remove<span class="sr"> line {{ p.line }}</span></a>{% endif %}</td>{% endif %}</tr>{% endfor %}
+        <td data-label="What is wrong">{{ p.reason }}</td><td data-label="Row" class="data rowtext">{{ p.text }}</td>
+        {% if is_admin and writable %}<td class="row-actions">{% if p.removable %}<a class="btn btn-small" href="{{ url_for('remove_problem', kind=p.kind, line=p.line) }}">Remove<span class="sr"> line {{ p.line }}</span></a>{% if p.winner_line and not p.same_name %}<a class="btn btn-small" href="{{ url_for('prefer_row', kind=p.kind, line=p.line) }}">Use this one instead<span class="sr"> (line {{ p.line }})</span></a>{% endif %}{% endif %}</td>{% endif %}</tr>{% endfor %}
     </tbody></table></div>
 </details>
 {% endif %}

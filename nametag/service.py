@@ -260,6 +260,49 @@ def process_remove_line(cfg, conn, kind: str, line: int, version: str, who: str,
         return Outcome(saved=True, message=f"Removed line {line} from {data.label}. A backup was kept ({bid}).")
 
 
+def process_remove_exact_duplicates(cfg, conn, vm: str, vi: str, who: str, peer: str) -> Outcome:
+    """One backup, one save: remove every ignored copy that has the same name as the row in use."""
+    with writer.locked(cfg):
+        mraw, iraw, macs, ips, problem = _load(cfg)
+        if problem:
+            return Outcome(errors={"_": problem})
+        if vm != macs.version or vi != ips.version:
+            return Outcome(errors={"_": STALE})
+        m_lines = {p.line for p in macs.problems if p.removable and p.same_name}
+        i_lines = {p.line for p in ips.problems if p.removable and p.same_name}
+        if not (m_lines or i_lines):
+            return Outcome(errors={"_": "There are no exact duplicates left to remove."})
+        n = len(m_lines) + len(i_lines)
+        bid = _commit(cfg, conn, mraw, iraw, macs, ips, ({}, m_lines, []), ({}, i_lines, []), None, "remove_duplicates", who, peer,
+                      {"mac_lines": sorted(m_lines), "ip_lines": sorted(i_lines)})
+        return Outcome(saved=True, message=f"Removed {n} exact duplicate row{'s' if n != 1 else ''}. Wazuh shows exactly the same names as before. "
+                                           f"A backup was kept ({bid}).")
+
+
+def process_prefer_row(cfg, conn, kind: str, line: int, version: str, who: str, peer: str) -> Outcome:
+    """For two different names on one address: keep the ignored row and remove the one Wazuh uses today."""
+    if kind not in ("mac", "ip"):
+        return Outcome(errors={"_": "Unknown list."})
+    with writer.locked(cfg):
+        mraw, iraw, macs, ips, problem = _load(cfg)
+        if problem:
+            return Outcome(errors={"_": problem})
+        data = macs if kind == "mac" else ips
+        if version != data.version:
+            return Outcome(errors={"_": STALE})
+        e = next((x for x in data.entries if x.line == line and x.shadowed_by), None)
+        if e is None:
+            return Outcome(errors={"_": "That row is not an ignored duplicate, so there is nothing to switch."})
+        winner = next(x for x in data.entries if x.line == e.shadowed_by)
+        new_winner = [x for x in data.entries if x.key == e.key and x.line != winner.line][-1]
+        ops, none = ({}, {winner.line}, []), ({}, set(), [])
+        bid = _commit(cfg, conn, mraw, iraw, macs, ips, ops if kind == "mac" else none, ops if kind == "ip" else none, None,
+                      "prefer_row", who, peer, {"file": data.label, "key": e.key, "removed": [winner.line, winner.name],
+                                                 "now_used": [new_winner.line, new_winner.name]})
+        return Outcome(saved=True, message=f"Removed “{winner.name}” for {e.key}. Wazuh now uses “{new_winner.name}”. "
+                                           f"A backup was kept ({bid}).")
+
+
 def restore(cfg, conn, backup_id: str, who: str, peer: str) -> str:
     """Put both CSVs (and the saved device details) back exactly as in the backup. Undoable: it snapshots first."""
     with writer.locked(cfg):

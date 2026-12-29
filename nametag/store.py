@@ -38,6 +38,9 @@ class Problem:
     text: str
     kind: str = ""                 # "mac" or "ip": which file the row is in
     removable: bool = False        # only rows Wazuh already ignores may be removed from the "needs attention" list
+    same_name: bool = False        # a shadowed duplicate with the SAME name as the row in use: removing it changes nothing
+    winner_line: int = 0           # for a shadowed duplicate: the line of the row Wazuh uses instead
+    winner_name: str = ""
 
 
 @dataclass
@@ -142,10 +145,15 @@ def parse_text(text: str, kind: str, label: str) -> CsvData:
         winner = group[-1]
         for e in group[:-1]:
             e.shadowed_by = winner.line
-            data.problems.append(Problem(
-                label, e.line, "warning",
-                f"Same {noun} as line {winner.line}. Wazuh uses the later row (“{winner.name}”), "
-                f"so “{e.name}” is ignored.", f"{e.name}, {e.key}", kind, removable=True))
+            same = e.name.casefold() == winner.name.casefold()
+            if same:
+                reason = (f"Listed twice with the same name (the other copy is on line {winner.line}). "
+                          "Wazuh already treats them as one, so removing this copy changes nothing.")
+            else:
+                reason = (f"Same {noun} as line {winner.line} but a different name. Wazuh uses the later row (“{winner.name}”), "
+                          f"so “{e.name}” is ignored. Check which one is right.")
+            data.problems.append(Problem(label, e.line, "warning", reason, f"{e.name}, {e.key}", kind, removable=True,
+                                         same_name=same, winner_line=winner.line, winner_name=winner.name))
     data.problems.sort(key=lambda p: p.line)
     return data
 

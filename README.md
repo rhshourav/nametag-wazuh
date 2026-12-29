@@ -17,6 +17,13 @@ sudo ./install.sh --admin-ip <YOUR-PC-IP>
 The installer now checks that NameTag actually loads **before** it starts anything. If it cannot, it stops, prints the error and the
 library versions it found, and starts nothing.
 
+## Revision 5: cleaning up repeated addresses
+
+Rows that repeat a MAC or IP are now sorted into two kinds. **Exact duplicates** (same name twice) get a single **Remove all N exact duplicates**
+button; Wazuh shows identical names before and after, and only one backup is made. **Conflicts** (two different names for one address) get
+**Remove** (keep what Wazuh uses today, nothing changes in alerts) or **Use this one instead** (the confirmation page says exactly which name
+Wazuh will use afterwards). NameTag never decides which PC owns an address; check the DHCP lease table, `agent_control -l`, or ping and ARP.
+
 ## Revision 4: installer no longer stops when it cannot tell which PC you are on
 
 `sudo` hides the SSH variables, which made `install.sh` stop with `SSH_CLIENT: unbound variable` when `--admin-ip` was not given. It now tries
